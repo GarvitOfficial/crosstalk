@@ -1,0 +1,13 @@
+{
+  "name": "crosstalk",
+  "version": "1.0.0",
+  "description": "A side-channel lab: run the timing, enumeration and compression attacks that break naive code, then flip the fix and watch them fail.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python3 -m http.server 8000"
+  },
+  "engines": { "node": ">=20" }
+}

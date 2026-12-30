@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crosstalk — run the attacks that break naive code</title>
+<meta name="description" content="A side-channel lab: recover a password from comparison timing, enumerate accounts from error messages, and read a token out of compressed length. Then flip the fix and watch each attack fail.">
+<link rel="stylesheet" href="styles/main.css">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="mark" href="#top"><span class="dot"></span>crosstalk</a>
+  <nav>
+    <a href="#timing">01 timing</a>
+    <a href="#oracle">02 oracle</a>
+    <a href="#breach">03 compression</a>
+    <a href="#method">method</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Side-channel lab · runs in your browser</p>
+      <h1>Every comparison<br>leaks a little.</h1>
+      <p class="lede">Three working attacks on code that looks correct. Each one recovers a secret without ever guessing it: from how long a check takes, from which error message comes back, from how well a response compresses. Then apply the fix and run the same attack again.</p>
+      <p class="hint">No server, no keys, nothing leaves the page. Every number below is computed here.</p>
+    </div>
+    <canvas id="trace" width="720" height="360" aria-label="Animated timing trace"></canvas>
+  </section>
+
+  <section class="lab" id="timing">
+    <header class="lab-head">
+      <span class="num">01</span>
+      <div>
+        <h2>Timing attack</h2>
+        <p class="sub">A password check that stops at the first wrong character takes longer the more characters are right. Measure enough logins and the password falls out one character at a time.</p>
+      </div>
+      <button class="fix" data-fix="timing" aria-pressed="false">apply the fix</button>
+    </header>
+    <div class="bench">
+      <div class="controls">
+        <button class="run" id="run-timing">run the attack</button>
+        <button class="ghost" id="reset-timing">reset</button>
+        <dl class="readout">
+          <div><dt>secret length</dt><dd id="t-len">8</dd></div>
+          <div><dt>recovered</dt><dd id="t-recovered">—</dd></div>
+          <div><dt>requests used</dt><dd id="t-req">0</dd></div>
+        </dl>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="t-chart" height="220" aria-label="Mean response time per candidate character"></canvas>
+        <p class="chart-note" id="t-note">Candidates at the next position, ranked by mean response time over 24 samples. The slowest is on the left.</p>
+      </div>
+      <ol class="log" id="t-log" aria-live="polite"></ol>
+    </div>
+  </section>
+
+  <section class="lab" id="oracle">
+    <header class="lab-head">
+      <span class="num">02</span>
+      <div>
+        <h2>Error-message oracle</h2>
+        <p class="sub">“No account with that email” and “wrong password” are two different answers to the same question. One request per address tells an attacker which accounts exist, and which are worth attacking.</p>
+      </div>
+      <button class="fix" data-fix="oracle" aria-pressed="false">apply the fix</button>
+    </header>
+    <div class="bench">
+      <div class="controls">
+        <button class="run" id="run-oracle">enumerate the list</button>
+        <button class="ghost" id="reset-oracle">reset</button>
+        <dl class="readout">
+          <div><dt>addresses tried</dt><dd id="o-tried">0</dd></div>
+          <div><dt>accounts found</dt><dd id="o-found">0</dd></div>
+          <div><dt>requests</dt><dd id="o-req">0</dd></div>
+        </dl>
+      </div>
+      <div class="list" id="o-list"></div>
+      <ol class="log" id="o-log" aria-live="polite"></ol>
+    </div>
+  </section>
+
+  <section class="lab" id="breach">
+    <header class="lab-head">
+      <span class="num">03</span>
+      <div>
+        <h2>Compression side channel</h2>
+        <p class="sub">A page that reflects what you typed next to a secret compresses better when your guess is right. The compressed length is visible on the wire, so length alone is enough.</p>
+      </div>
+      <button class="fix" data-fix="breach" aria-pressed="false">apply the fix</button>
+    </header>
+    <div class="bench">
+      <div class="controls">
+        <button class="run" id="run-breach">recover the token</button>
+        <button class="ghost" id="reset-breach">reset</button>
+        <dl class="readout">
+          <div><dt>token</dt><dd id="b-token">sk-live-········</dd></div>
+          <div><dt>gzip bytes</dt><dd id="b-bytes">—</dd></div>
+          <div><dt>requests</dt><dd id="b-req">0</dd></div>
+        </dl>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="b-chart" height="220" aria-label="Compressed length per candidate character"></canvas>
+        <p class="chart-note" id="b-note">Wire length per candidate, shortest first. Shorter means the guess matched the secret. The first eight characters are known from the token format, so the attack starts there.</p>
+      </div>
+      <ol class="log" id="b-log" aria-live="polite"></ol>
+    </div>
+  </section>
+
+  <section class="method" id="method">
+    <h2>Method</h2>
+    <div class="cols">
+      <p><strong>Timing.</strong> The naive check compares character by character and returns at the first mismatch, so its runtime grows with the length of the matching prefix. The lab measures 24 logins per candidate with sub-millisecond jitter, takes the mean, and keeps the slowest candidate. With the fix, the comparison loops over the whole secret and accumulates a difference, so its runtime is flat and the slowest candidate is noise.</p>
+      <p><strong>Enumeration.</strong> The leaky endpoint answers “no account with that email” for an unknown address and “wrong password” for a known one. The fix returns one message for both cases and does the password work regardless, so a single request tells an attacker nothing.</p>
+      <p><strong>Compression.</strong> The response reflects the attacker's input immediately before the session token, and the page is gzipped. A guess that matches the next characters of the token gives the compressor a longer run to reuse, so the response is shorter on the wire. The lab measures a calibrated model of the deflate match cost: a real gzip of a few hundred bytes is dominated by Huffman coding noise that swamps a one-byte saving, so the model keeps the mechanism and drops the noise. The fix keeps the secret out of the compressed body.</p>
+      <p><strong>Why it matters.</strong> All three bugs pass a functional test and none of them look wrong in review. They are cheap to exploit at scale and cheap to fix once you know the shape. The tests in <code>tests/</code> assert both halves: that the attack works on the naive code, and that it fails on the fixed code.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>crosstalk · a side-channel lab</span>
+  <span>MIT licensed · no dependencies · no network calls</span>
+</footer>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
