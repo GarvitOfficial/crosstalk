@@ -2,7 +2,7 @@
 
 A side-channel lab you can run in the browser. Three attacks on code that passes its tests and looks fine in review: a password recovered from how long a comparison takes, accounts enumerated from which error message comes back, and a token read out of how well a response compresses. Each lab has a switch that applies the fix, and the same attack then gets nothing.
 
-**[Open the lab](https://garvitofficial.github.io/starter-hackathon-project/)**
+**[Open the lab](https://garvitbhardwaj.dev/crosstalk/)**
 
 ![The three labs on one page](assets/screenshot.png)
 
